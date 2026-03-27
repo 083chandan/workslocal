@@ -117,7 +117,11 @@ export async function handleTunnelHttp(ctx: TunnelContext, request: Request): Pr
 
     try {
       ws.send(httpRequestMsg);
-    } catch {
+    } catch (err) {
+      log.warn('Failed to send HTTP request to tunnel client', {
+        requestId,
+        err: err instanceof Error ? err.message : String(err),
+      });
       clearTimeout(timer);
       ctx.pendingRequests.delete(requestId);
       resolve(
@@ -148,8 +152,11 @@ export function handleHttpResponse(ctx: TunnelContext, msg: WireHttpResponse): v
   if (msg.body) {
     try {
       bodyBytes = base64ToUint8Array(msg.body);
-    } catch {
-      log.warn('Failed to decode base64 body', { requestId: msg.request_id });
+    } catch (err) {
+      log.warn('Failed to decode base64 body', {
+        requestId: msg.request_id,
+        err: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 

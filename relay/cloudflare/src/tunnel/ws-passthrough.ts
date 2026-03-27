@@ -115,8 +115,11 @@ export function handleUserWebSocket(ctx: TunnelContext, request: Request): Respo
           is_binary: isBinary,
         }),
       );
-    } catch {
-      log.warn('Failed to forward user WS frame to tunnel', { requestId });
+    } catch (err) {
+      log.warn('Failed to forward user WS frame to tunnel', {
+        requestId,
+        err: err instanceof Error ? err.message : String(err),
+      });
     }
   });
 
@@ -138,8 +141,11 @@ export function handleUserWebSocket(ctx: TunnelContext, request: Request): Respo
           reason: event.reason || 'Browser closed connection',
         }),
       );
-    } catch {
-      // Tunnel WS may be closed already
+    } catch (err) {
+      log.debug('Could not notify tunnel of WS close', {
+        requestId,
+        err: err instanceof Error ? err.message : String(err),
+      });
     }
   });
 
@@ -155,8 +161,11 @@ export function handleUserWebSocket(ctx: TunnelContext, request: Request): Respo
           reason: 'WebSocket error',
         }),
       );
-    } catch {
-      // Tunnel WS may be closed already
+    } catch (err) {
+      log.debug('Could not notify tunnel of WS error close', {
+        requestId,
+        err: err instanceof Error ? err.message : String(err),
+      });
     }
   });
 
@@ -179,8 +188,11 @@ export function handleWsFrame(ctx: TunnelContext, msg: WireWsFrame): void {
     } else {
       userSocket.send(atob(msg.data));
     }
-  } catch {
-    log.warn('Failed to send WS frame to browser', { requestId: msg.request_id });
+  } catch (err) {
+    log.warn('Failed to send WS frame to browser', {
+      requestId: msg.request_id,
+      err: err instanceof Error ? err.message : String(err),
+    });
   }
 }
 
@@ -193,8 +205,11 @@ export function handleWsClose(ctx: TunnelContext, msg: WireWsClose): void {
 
   try {
     userSocket.close(msg.code, msg.reason);
-  } catch {
-    // Already closed
+  } catch (err) {
+    log.debug('Could not close user WebSocket', {
+      requestId: msg.request_id,
+      err: err instanceof Error ? err.message : String(err),
+    });
   }
   ctx.userSockets.delete(msg.request_id);
 

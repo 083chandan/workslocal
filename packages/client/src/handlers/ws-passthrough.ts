@@ -1,4 +1,4 @@
-import type { ClientMessage } from '@workslocal/shared';
+import type { WsCloseMessage, WsFrameMessage } from '@workslocal/shared';
 import WebSocket from 'ws';
 
 import type { ClientContext } from '../client-context.js';
@@ -26,12 +26,13 @@ export function handleWsOpen(
 
   if (localPort === 0) {
     ctx.log.warn('No tunnel for WS connection', { requestId: msg.request_id });
-    ctx.send({
+    const closeMsg: WsCloseMessage = {
       type: 'ws_close',
       request_id: msg.request_id,
       code: 1011,
       reason: 'No active tunnel',
-    } as unknown as ClientMessage);
+    };
+    ctx.send(closeMsg);
     return;
   }
 
@@ -77,12 +78,13 @@ export function handleWsOpen(
       base64Data = Buffer.from(data).toString('base64');
     }
 
-    ctx.send({
+    const frameMsg: WsFrameMessage = {
       type: 'ws_frame',
       request_id: msg.request_id,
       data: base64Data,
       is_binary: isBinary,
-    } as unknown as ClientMessage);
+    };
+    ctx.send(frameMsg);
   });
 
   localWs.on('close', (code: number, reason: Buffer) => {
@@ -92,12 +94,13 @@ export function handleWsOpen(
       code: String(code),
     });
 
-    ctx.send({
+    const closeMsg: WsCloseMessage = {
       type: 'ws_close',
       request_id: msg.request_id,
       code,
       reason: reason.toString('utf-8') || 'Local server closed connection',
-    } as unknown as ClientMessage);
+    };
+    ctx.send(closeMsg);
   });
 
   localWs.on('error', (err: Error) => {
@@ -107,12 +110,13 @@ export function handleWsOpen(
       err: err.message,
     });
 
-    ctx.send({
+    const closeMsg: WsCloseMessage = {
       type: 'ws_close',
       request_id: msg.request_id,
       code: 1011,
       reason: `Local WebSocket error: ${err.message}`,
-    } as unknown as ClientMessage);
+    };
+    ctx.send(closeMsg);
   });
 }
 
@@ -157,8 +161,11 @@ export function handleWsCloseFromServer(
 
   try {
     localWs.close(msg.code, msg.reason);
-  } catch {
-    // Already closed
+  } catch (err) {
+    ctx.log.debug('Could not close local WebSocket', {
+      requestId: msg.request_id,
+      err: err instanceof Error ? err.message : String(err),
+    });
   }
   ctx.localWebSockets.delete(msg.request_id);
 }

@@ -4,7 +4,6 @@
 
 - **Node.js** 20+ (use `.nvmrc`: `nvm use`)
 - **pnpm** 9+ (auto-installed via `corepack enable`)
-- **Docker** (for local Redis)
 
 ## Setup
 
@@ -20,7 +19,7 @@ corepack enable
 ### 1. Create a branch
 
 ```bash
-git checkout staging && git pull
+git checkout dev && git pull
 git checkout -b feat/my-feature
 ```
 
@@ -44,7 +43,7 @@ git commit -m "fix: handle WebSocket reconnection timeout"
 
 Prefixes: `feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`, `style:`, `ci:`, `perf:`, `revert:`
 
-### 5. Open a PR targeting `staging`
+### 5. Open a PR targeting `dev`
 
 ## Questions?
 

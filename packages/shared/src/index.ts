@@ -23,6 +23,9 @@ export type {
   ErrorMessage,
   DomainsUpdatedMessage,
   ServerMessage,
+  WsOpenMessage,
+  WsFrameMessage,
+  WsCloseMessage,
   WebSocketMessage,
   WebSocketMessageType,
   ApiResponse,
@@ -59,12 +62,23 @@ export {
   createTunnelSchema,
   apiKeySchema,
   tunnelConfigSchema,
-  // WS message schemas
+  // WS message schemas (client → server)
   createTunnelMessageSchema,
   closeTunnelMessageSchema,
   httpResponseMessageSchema,
   pingMessageSchema,
+  wsFrameMessageSchema,
+  wsCloseMessageSchema,
   clientMessageSchema,
+  // WS message schemas (server → client)
+  tunnelCreatedMessageSchema,
+  tunnelClosedMessageSchema,
+  httpRequestMessageSchema,
+  pongMessageSchema,
+  errorMessageSchema,
+  domainsUpdatedMessageSchema,
+  wsOpenMessageSchema,
+  serverMessageSchema,
 } from './schemas/index.js';
 
 // Errors

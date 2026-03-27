@@ -6,11 +6,11 @@ import { createWorkerLogger } from '../utils/logger.js';
 export interface WireCreateTunnel {
   type: 'create_tunnel';
   local_port: number;
-  custom_name?: string;
-  domain?: string;
+  custom_name?: string | undefined;
+  domain?: string | undefined;
   client_version: string;
-  anonymous_token?: string;
-  auth_token?: string;
+  anonymous_token?: string | undefined;
+  auth_token?: string | undefined;
 }
 
 export interface WireCloseTunnel {

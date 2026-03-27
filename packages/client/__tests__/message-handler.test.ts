@@ -97,7 +97,7 @@ describe('handleMessage', () => {
     expect(warn).toHaveBeenCalledWith('Invalid JSON from server', expect.any(Object) as object);
   });
 
-  it('unknown message type: handled gracefully without crashing', async () => {
+  it('unknown message type: rejected by schema validation', async () => {
     const warn = vi.fn();
     const ctx = createMockContext({
       log: { ...silentLogger, warn },
@@ -105,8 +105,12 @@ describe('handleMessage', () => {
 
     const msg = { type: 'something_unknown', data: 123 };
     await expect(handleMessage(ctx, JSON.stringify(msg))).resolves.toBeUndefined();
-    expect(warn).toHaveBeenCalledWith('Unknown message type from server', {
-      type: 'something_unknown',
-    });
+    expect(warn).toHaveBeenCalledWith(
+      'Invalid server message',
+      expect.objectContaining({
+        raw: expect.any(String),
+        error: expect.any(String),
+      }),
+    );
   });
 });

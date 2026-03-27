@@ -395,8 +395,10 @@ export class TunnelClient implements ClientContext {
           });
         }
       }
-    } catch {
-      // connect() failed - will trigger another reconnect via close handler
+    } catch (err) {
+      this.log.warn('Reconnect attempt failed', {
+        err: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 

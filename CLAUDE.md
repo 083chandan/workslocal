@@ -89,6 +89,30 @@ pnpm release                  # Build + publish to npm
 - **Prettier**: Single quotes, trailing commas, 100 char width, Tailwind plugin.
 - **Console**: `no-console` is on by default. Allowed in packages/shared, apps/cli, and relay (they use the logger).
 
+## Wire Protocol Conventions
+
+All incoming WebSocket messages must be validated at runtime with Zod before use — never use `JSON.parse(msg) as Type` alone.
+
+- **Relay (client→server)**: Use `clientMessageSchema.safeParse()` from `@workslocal/shared`. After a successful parse, the discriminated union type-narrows the `msg` in each `switch` case automatically — no `as` casts needed.
+- **Client (server→client)**: Use `serverMessageSchema.safeParse()` from `@workslocal/shared`. Same pattern.
+- **Adding a new message type**: Add it to `packages/shared/src/schemas/ws.ts`, add it to the relevant discriminated union (`clientMessageSchema` or `serverMessageSchema`), export it from `schemas/index.ts` and `index.ts`, then handle it in the switch statement. TypeScript will enforce exhaustiveness.
+- **Error handling in catch blocks**: Always bind the error: `catch (err)` and include `err: err instanceof Error ? err.message : String(err)` in log context. Never use bare `catch {}` without logging.
+
+## Secrets
+
+Relay secrets are **never** stored in `wrangler.toml`. Set them via wrangler CLI:
+
+```bash
+cd relay/cloudflare
+wrangler secret put CLERK_PUBLISHABLE_KEY
+wrangler secret put CLERK_SECRET_KEY
+# For production:
+wrangler secret put CLERK_PUBLISHABLE_KEY --env production
+wrangler secret put CLERK_SECRET_KEY --env production
+```
+
+See `relay/cloudflare/.env.example` for the full list of required secrets. Non-secret vars (TUNNEL_DOMAINS, API_VERSION, ENVIRONMENT) remain in `wrangler.toml [vars]`.
+
 ## Deployment Targets
 
 - **CLI**: npm registry via changesets (`workslocal` package)
@@ -103,8 +127,9 @@ pnpm release                  # Build + publish to npm
 
 ## Custom Commands
 
-- `/review` — Code review for uncommitted changes (or a PR number/branch). Checks security, wire protocol consistency, error handling, testing, and monorepo hygiene. Usage: `/review` for local changes, `/review 42` for PR #42, `/review feature-branch` for a branch diff.
+- `/review` — Code review for uncommitted changes (or a PR number/branch). Checks security, wire protocol consistency (Zod validation enforced on all message parsers, no bare `JSON.parse(x) as Type`), error handling (no bare `catch {}`, all errors logged with context), testing, and monorepo hygiene. Usage: `/review` for local changes, `/review 42` for PR #42, `/review feature-branch` for a branch diff.
 - `/test` — Generate Vitest tests for a file or module. Reads existing tests first to match style exactly, then writes and runs the tests. Usage: `/test src/utils/validate.ts`, `/test packages/client/src/request-store.ts`.
 - `/doc` — Write or update documentation. Reads source code and constants before writing. Covers docs pages, CLI help, README, package READMEs. Usage: `/doc add docs page for authentication`, `/doc update CLI help for catch command`, `/doc update README quick start section`.
-- `/ship` — Pre-ship checklist before merging to main. Runs typecheck, lint, tests, build, audits for stray console.log, scans for hardcoded secrets (Stripe, AWS, GitHub, Cloudflare, WorksLocal API keys), and checks for uncommitted changes. If all pass, suggests a PR title and summary from the diff.
+- `/ship` — Pre-ship checklist before merging to main. Runs typecheck, lint, tests, build, audits for stray `console.log`, scans for hardcoded secrets (Stripe, AWS, GitHub, Cloudflare, WorksLocal API keys, Clerk keys), checks for bare `catch {}` blocks, and checks for uncommitted changes. If all pass, suggests a PR title and summary from the diff.
 - `/component` — Create a new landing page React component. Reads existing components for style, creates the file with correct theme tokens and patterns, adds it to page.tsx. Usage: `/component Pricing`, `/component Testimonials`.
+- `/tech-debt` — Identify, categorize, and prioritize technical debt across the monorepo (code, architecture, testing, dependencies, docs, infrastructure). Scores items by impact × risk × effort and produces a phased remediation plan.

@@ -1,9 +1,11 @@
+import { clientMessageSchema } from '@workslocal/shared';
+
 import type { Env } from '../types.js';
 
 import { cleanup, removeTunnel } from './cleanup.js';
 import { handleCloseTunnel, handleCreateTunnel } from './creation.js';
 import { handleHttpResponse, handleTunnelHttp } from './http-handler.js';
-import type { PendingRequest, TunnelContext, TunnelInfo, WireClientMessage } from './types.js';
+import type { PendingRequest, TunnelContext, TunnelInfo } from './types.js';
 import { log } from './types.js';
 import { handleWsClose, handleWsFrame } from './ws-passthrough.js';
 
@@ -71,8 +73,10 @@ export class TunnelDO implements DurableObject, TunnelContext {
     if (existingWs) {
       try {
         existingWs.close(1000, 'New connection replacing old one');
-      } catch {
-        // Already closed
+      } catch (err) {
+        log.debug('Could not close existing WebSocket', {
+          err: err instanceof Error ? err.message : String(err),
+        });
       }
     }
 
@@ -101,13 +105,29 @@ export class TunnelDO implements DurableObject, TunnelContext {
       return;
     }
 
-    let msg: WireClientMessage;
+    let parsed: unknown;
     try {
-      msg = JSON.parse(message) as WireClientMessage;
+      parsed = JSON.parse(message);
     } catch {
       this.sendError(ws, 'INVALID_JSON', 'Invalid JSON message');
       return;
     }
+
+    const result = clientMessageSchema.safeParse(parsed);
+    if (!result.success) {
+      log.warn('Invalid client message', {
+        connectionId: this.connectionId ?? 'unknown',
+        error: result.error.message,
+      });
+      this.sendError(
+        ws,
+        'INVALID_MESSAGE',
+        `Invalid message: ${result.error.issues[0]?.message ?? 'validation failed'}`,
+      );
+      return;
+    }
+
+    const msg = result.data;
 
     switch (msg.type) {
       case 'create_tunnel':
@@ -181,8 +201,12 @@ export class TunnelDO implements DurableObject, TunnelContext {
   sendError(ws: WebSocket, code: string, message: string): void {
     try {
       ws.send(JSON.stringify({ type: 'error', code, message }));
-    } catch {
-      log.warn('Failed to send error to WebSocket', { code, message });
+    } catch (err) {
+      log.warn('Failed to send error to WebSocket', {
+        code,
+        message,
+        err: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 }

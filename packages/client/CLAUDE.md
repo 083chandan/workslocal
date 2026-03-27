@@ -34,3 +34,9 @@ pnpm typecheck                # tsc --noEmit
 - `proxyOverride` option on TunnelClient enables catch mode by swapping in CatchProxy
 - Anonymous tokens enable subdomain persistence across CLI restarts without authentication
 - CI enforces 80% line coverage, 75% branch coverage, 80% function coverage
+
+### Wire Message Validation
+
+Messages from the relay are validated with `serverMessageSchema.safeParse()` in `src/handlers/message-handler.ts` before dispatch. The discriminated union provides full type narrowing in the `switch` statement — no `as` casts needed in case branches.
+
+Never use `JSON.parse(raw) as ServerMessage` — always go through the schema.

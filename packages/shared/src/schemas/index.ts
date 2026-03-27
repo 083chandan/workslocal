@@ -23,11 +23,23 @@ export const tunnelConfigSchema = z.object({
 });
 
 export {
+  // Client → Server
   createTunnelMessageSchema,
   closeTunnelMessageSchema,
   httpResponseMessageSchema,
   pingMessageSchema,
+  wsFrameMessageSchema,
+  wsCloseMessageSchema,
   clientMessageSchema,
+  // Server → Client
+  tunnelCreatedMessageSchema,
+  tunnelClosedMessageSchema,
+  httpRequestMessageSchema,
+  pongMessageSchema,
+  errorMessageSchema,
+  domainsUpdatedMessageSchema,
+  wsOpenMessageSchema,
+  serverMessageSchema,
 } from './ws.js';
 
 export { subdomainSchema, tunnelDomainSchema } from './base.js';

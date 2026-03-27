@@ -26,7 +26,8 @@ pnpm typecheck                # tsc --noEmit (uses tsconfig.check.json)
 ### Key Patterns
 
 - All exports go through `src/index.ts` barrel file
-- Zod schemas are the source of truth for message validation across client and relay
+- Zod schemas are the source of truth for **runtime** message validation — both client→server (`clientMessageSchema`) and server→client (`serverMessageSchema`) are enforced at parse time, not just typed
+- Adding a new message type: add schema to `src/schemas/ws.ts`, add to the appropriate discriminated union, export from `schemas/index.ts` and `index.ts`
 - WLLogger is a dependency injection interface — consumers pass their own logger to avoid coupling
 - Constants like TUNNEL_DOMAINS define the set of valid domains (workslocal.exposed, workslocal.io, workslocal.run)
 - CI enforces 90% line coverage, 85% branch coverage, 90% function coverage

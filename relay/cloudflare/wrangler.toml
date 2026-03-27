@@ -28,7 +28,8 @@ id = "00000000000000000000000000000000"  # Ignored locally
 TUNNEL_DOMAINS = "workslocal.exposed"
 API_VERSION = "v1"
 ENVIRONMENT = "development"
-CLERK_PUBLISHABLE_KEY = "pk_test_bG92aW5nLXN1bmJpcmQtNzYuY2xlcmsuYWNjb3VudHMuZGV2JA"
+# CLERK_PUBLISHABLE_KEY — set via: wrangler secret put CLERK_PUBLISHABLE_KEY
+# CLERK_SECRET_KEY — set via: wrangler secret put CLERK_SECRET_KEY
 
 # ─── Dev settings ───────────────────────────────────────────────
 [dev]
@@ -70,4 +71,5 @@ zone_name = "workslocal.exposed"
 TUNNEL_DOMAINS = "workslocal.exposed"
 API_VERSION = "v1"
 ENVIRONMENT = "production"
-CLERK_PUBLISHABLE_KEY = "pk_live_Y2xlcmsud29ya3Nsb2NhbC5kZXYk"
+# CLERK_PUBLISHABLE_KEY — set via: wrangler secret put CLERK_PUBLISHABLE_KEY --env production
+# CLERK_SECRET_KEY — set via: wrangler secret put CLERK_SECRET_KEY --env production

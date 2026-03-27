@@ -40,9 +40,17 @@ wrangler d1 execute workslocal-db --local --file=seed.sql
 cd ../..
 
 echo ""
+echo "🔑 Setting up Clerk secrets for the relay..."
+echo "   If you have Clerk keys, run these commands:"
+echo "     cd relay/cloudflare"
+echo "     wrangler secret put CLERK_PUBLISHABLE_KEY"
+echo "     wrangler secret put CLERK_SECRET_KEY"
+echo "   (Skip if running without authentication)"
+
+echo ""
 echo "✅ Setup complete!"
 echo ""
 echo "Next steps:"
-echo "  1. Start the relay:  cd relay/cloudflare && pnpm run dev"
-echo "  2. Start the CLI:    WORKSLOCAL_SERVER_URL=ws://localhost:8787/ws node apps/cli/dist/index.js http 8080 --name myapp"
+echo "  1. Start the relay:  pnpm dev:relay"
+echo "  2. Start the CLI:    pnpm dev:cli"
 echo "  3. Test:             curl -H 'Host: myapp.workslocal.exposed' http://localhost:8787/"

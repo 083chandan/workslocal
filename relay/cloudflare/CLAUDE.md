@@ -70,3 +70,13 @@ Server → Client: `tunnel_created`, `tunnel_closed`, `http_request`, `pong`, `e
 - Scheduled cron (0 2 * * *) cleans up stale tunnels daily
 - Tests run sequentially due to shared wrangler state
 - CI enforces 75% line coverage, 70% branch coverage, 75% function coverage
+
+### Wire Message Validation
+
+Incoming WebSocket messages from the CLI are validated with `clientMessageSchema.safeParse()` from `@workslocal/shared` in `src/tunnel/durable-object.ts` before the `switch (msg.type)` dispatch. Invalid messages are rejected with an `INVALID_MESSAGE` error sent back to the client — they never reach the handler functions.
+
+Never use `JSON.parse(msg) as WireXxx` — always go through the schema.
+
+### Secrets
+
+All secrets (CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY) are set via `wrangler secret put` and must **not** be added to `wrangler.toml`. See `.env.example` for the full list.

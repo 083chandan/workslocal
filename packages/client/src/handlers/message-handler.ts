@@ -1,4 +1,4 @@
-import type { ServerMessage } from '@workslocal/shared';
+import { serverMessageSchema } from '@workslocal/shared';
 
 import type { ClientContext } from '../client-context.js';
 import type { TunnelInfo } from '../types.js';
@@ -11,13 +11,24 @@ import {
 } from './ws-passthrough.js';
 
 export async function handleMessage(ctx: ClientContext, raw: string): Promise<void> {
-  let msg: ServerMessage;
+  let parsed: unknown;
   try {
-    msg = JSON.parse(raw) as ServerMessage;
+    parsed = JSON.parse(raw);
   } catch {
     ctx.log.warn('Invalid JSON from server', { raw: raw.slice(0, 100) });
     return;
   }
+
+  const result = serverMessageSchema.safeParse(parsed);
+  if (!result.success) {
+    ctx.log.warn('Invalid server message', {
+      raw: raw.slice(0, 200),
+      error: result.error.message,
+    });
+    return;
+  }
+
+  const msg = result.data;
 
   switch (msg.type) {
     case 'tunnel_created':
@@ -45,41 +56,15 @@ export async function handleMessage(ctx: ClientContext, raw: string): Promise<vo
       break;
 
     case 'ws_open':
-      handleWsOpen(
-        ctx,
-        msg as unknown as {
-          type: 'ws_open';
-          request_id: string;
-          path: string;
-          headers: Record<string, string>;
-          query: Record<string, string>;
-          protocol: string;
-        },
-      );
+      handleWsOpen(ctx, msg);
       break;
 
     case 'ws_frame':
-      handleWsFrameFromServer(
-        ctx,
-        msg as unknown as {
-          type: 'ws_frame';
-          request_id: string;
-          data: string;
-          is_binary: boolean;
-        },
-      );
+      handleWsFrameFromServer(ctx, msg);
       break;
 
     case 'ws_close':
-      handleWsCloseFromServer(
-        ctx,
-        msg as unknown as {
-          type: 'ws_close';
-          request_id: string;
-          code: number;
-          reason: string;
-        },
-      );
+      handleWsCloseFromServer(ctx, msg);
       break;
 
     default:
@@ -97,8 +82,8 @@ function handleTunnelCreated(
     subdomain: string;
     domain: string;
     expires_at: string;
-    is_persistent?: boolean;
-    user_id?: string | null;
+    is_persistent?: boolean | undefined;
+    user_id?: string | null | undefined;
   },
 ): void {
   const tunnel: TunnelInfo = {
