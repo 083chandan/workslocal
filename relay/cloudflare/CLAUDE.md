@@ -1,0 +1,72 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+Cloudflare Workers relay server that bridges public internet traffic to connected CLI clients. Uses Durable Objects for per-tunnel state and D1 (SQLite) for persistent storage.
+
+## Commands
+
+```bash
+pnpm dev                      # wrangler dev on localhost:8787
+pnpm deploy                   # Deploy to production
+pnpm test                     # Unit tests (vitest, sequential, 30s timeout)
+pnpm test:integration         # Integration tests (needs running wrangler dev, 60s timeout)
+pnpm typecheck                # tsc --noEmit
+pnpm lint                     # eslint src/
+```
+
+### Database
+
+```bash
+pnpm db:generate              # Generate migration from Drizzle schema changes
+pnpm db:migrate:local         # Apply migrations to local D1
+pnpm db:migrate:remote        # Apply migrations to production D1
+pnpm db:seed:local            # Seed local DB
+pnpm db:reset                 # Reset local DB + re-seed
+pnpm db:studio                # Open Drizzle Studio
+```
+
+Migration workflow: edit `src/db/schema.ts` → `pnpm db:generate` → `pnpm db:migrate:local` → test → `pnpm db:migrate:remote`.
+
+## Architecture
+
+- **Entry**: `src/index.ts` — Worker fetch handler, route registration
+- **Router**: `src/router.ts` — custom pattern-based request router
+- **Routes**: `src/routes/` — API endpoints (auth, account, keys, tunnels, health, DO routing)
+- **TunnelDO**: `src/tunnel/durable-object.ts` — Durable Object managing WebSocket lifecycle, HTTP request queuing, and WebSocket passthrough
+- **Tunnel logic**: `src/tunnel/` — creation, http-handler, ws-passthrough, cleanup, types
+- **Database**: `src/db/` — Drizzle ORM schema and query modules
+- **Auth**: `src/auth.ts` — Clerk authentication
+- **Rate limiter**: `src/rate-limit.ts` — in-memory sliding window (resets on cold start)
+
+### Bindings (wrangler.toml)
+
+- **D1**: `DB` — SQLite database for users, tunnels, api_keys, tunnelDomains
+- **KV**: `KV` — fast tunnel lookup (subdomain → connectionName)
+- **Durable Objects**: `TUNNEL_DO` — TunnelDO class for per-tunnel state
+
+### WebSocket Protocol
+
+Client → Server: `create_tunnel`, `close_tunnel`, `http_response`, `ping`, `ws_frame`, `ws_close`
+Server → Client: `tunnel_created`, `tunnel_closed`, `http_request`, `pong`, `error`, `domains_updated`, `ws_open`, `ws_frame`, `ws_close`
+
+### API Routes
+
+- `GET /health`, `GET /health/ready` — liveness/readiness
+- `GET /auth/login`, `GET /auth/callback` — Clerk auth flow
+- `GET /api/v1/account` — authenticated user info
+- `POST|GET|DELETE /api/v1/keys` — API key management
+- `GET /api/v1/tunnels` — list user's tunnels
+- `*.workslocal.exposed/*` — HTTP traffic routed to Durable Object
+
+### Key Patterns
+
+- Durable Objects hibernate between requests — state restored from DO storage on wake
+- Anonymous tunnels live only in DO memory (no D1 row). Authenticated tunnels persist in D1.
+- KV provides O(1) subdomain→tunnel lookup instead of querying D1
+- Rate limits: 1,000 req/hour per tunnel, 200 req/min per IP (anon), 5,000 req/hour per user
+- Scheduled cron (0 2 * * *) cleans up stale tunnels daily
+- Tests run sequentially due to shared wrangler state
+- CI enforces 75% line coverage, 70% branch coverage, 75% function coverage
