@@ -23,6 +23,7 @@ tree.txt
 # Next.js
 .next/
 out/
+apps/web/next-env.d.ts
 
 # Environment
 .env.local
@@ -30,3 +31,4 @@ out/
 
 # Vercel
 .vercel
+.claude/settings.local.json
