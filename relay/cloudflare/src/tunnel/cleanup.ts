@@ -2,6 +2,7 @@ import { SUBDOMAIN_RESERVATION_MS } from '@workslocal/shared';
 
 import { createDb } from '../db/index.js';
 import { updateTunnelActivity } from '../db/queries.js';
+import { recordTunnelClosed } from '../usage.js';
 
 import type { TunnelContext } from './types.js';
 import { log } from './types.js';
@@ -66,6 +67,8 @@ export async function removeTunnel(ctx: TunnelContext, reason: string): Promise<
   }
 
   log.info('Tunnel removed', { subdomain, domain, reason, isPersistent: String(isPersistent) });
+
+  await recordTunnelClosed(ctx.env, ctx.tunnel.tunnelId, reason);
 
   ctx.tunnel = null;
   await ctx.doState.storage.delete('tunnel');

@@ -1,8 +1,8 @@
-import { and, eq, isNull, lt } from 'drizzle-orm';
+import { and, eq, isNull, lt, or } from 'drizzle-orm';
 
 import { generateId } from '../utils/id.js';
 
-import { apiKeys, tunnelDomains, tunnels, users } from './schema.js';
+import { apiKeys, tunnelDomains, tunnelSessions, tunnels, users } from './schema.js';
 
 import type { WorksLocalDb } from './index.js';
 
@@ -188,6 +188,29 @@ export async function revokeApiKey(
   return ((result as { meta?: { changes?: number } }).meta?.changes ?? 0) > 0;
 }
 
+/**
+ * Set last_used_at on an unrevoked key, at most once per `minIntervalMs`
+ * so a busy key does not write to D1 on every request.
+ */
+export async function touchApiKey(
+  db: WorksLocalDb,
+  keyHash: string,
+  minIntervalMs: number,
+): Promise<void> {
+  const now = new Date();
+  const threshold = new Date(now.getTime() - minIntervalMs).toISOString();
+  await db
+    .update(apiKeys)
+    .set({ lastUsedAt: now.toISOString() })
+    .where(
+      and(
+        eq(apiKeys.keyHash, keyHash),
+        isNull(apiKeys.revokedAt),
+        or(isNull(apiKeys.lastUsedAt), lt(apiKeys.lastUsedAt, threshold)),
+      ),
+    );
+}
+
 export async function getUserApiKeyCount(db: WorksLocalDb, userId: string): Promise<number> {
   const rows = await db
     .select()
@@ -233,4 +256,41 @@ export async function getUserTunnels(
     .from(tunnels)
     .where(eq(tunnels.userId, userId))
     .all();
+}
+
+// ─── Tunnel Sessions (usage tracking) ──────────────────
+
+export async function insertTunnelSession(
+  db: WorksLocalDb,
+  data: {
+    id: string;
+    userId: string | null;
+    subdomain: string;
+    domain: string;
+    isPersistent: boolean;
+    clientVersion: string;
+    createdAt: string;
+  },
+): Promise<void> {
+  await db.insert(tunnelSessions).values(data).onConflictDoNothing();
+}
+
+export async function closeTunnelSession(
+  db: WorksLocalDb,
+  id: string,
+  reason: string,
+): Promise<void> {
+  await db
+    .update(tunnelSessions)
+    .set({ closedAt: new Date().toISOString(), closeReason: reason })
+    .where(and(eq(tunnelSessions.id, id), isNull(tunnelSessions.closedAt)));
+}
+
+export async function cleanupOldTunnelSessions(
+  db: WorksLocalDb,
+  retentionDays: number,
+): Promise<number> {
+  const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000).toISOString();
+  const result = await db.delete(tunnelSessions).where(lt(tunnelSessions.createdAt, cutoff));
+  return (result as { meta?: { changes?: number } }).meta?.changes ?? 0;
 }

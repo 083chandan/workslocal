@@ -8,6 +8,7 @@ import {
 import { authenticateRequest, type AuthResult } from '../auth.js';
 import { createDb } from '../db/index.js';
 import { findTunnelBySubdomain, getUserTunnelCount, reserveSubdomain } from '../db/queries.js';
+import { recordTunnelOpened } from '../usage.js';
 import { generateId } from '../utils/id.js';
 
 import { removeTunnel } from './cleanup.js';
@@ -163,6 +164,9 @@ export async function handleCreateTunnel(
     isPersistent: String(isPersistent),
     userId: auth.userId ?? 'anonymous',
   });
+
+  // After tunnel_created so the client is not kept waiting on the write.
+  await recordTunnelOpened(ctx.env, ctx.tunnel, msg.client_version);
 }
 
 export async function handleCloseTunnel(

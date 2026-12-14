@@ -3,6 +3,7 @@ import { API_KEY_PREFIX, AUTH_CACHE_TTL_SECONDS } from '@workslocal/shared';
 import { createDb } from './db/index.js';
 import { createUserIfNotExists, findApiKeyByHash, findUserById } from './db/queries.js';
 import type { Env } from './types.js';
+import { recordApiKeyUse } from './usage.js';
 
 export interface AuthResult {
   authenticated: boolean;
@@ -55,6 +56,7 @@ async function authenticateApiKey(key: string, env: Env): Promise<AuthResult> {
   const cached = await env.KV.get(`auth:${keyHash}`);
   if (cached) {
     const parsed = JSON.parse(cached) as { userId: string; email: string };
+    await recordApiKeyUse(env, keyHash);
     return { authenticated: true, userId: parsed.userId, email: parsed.email, error: null };
   }
 
@@ -75,6 +77,8 @@ async function authenticateApiKey(key: string, env: Env): Promise<AuthResult> {
     JSON.stringify({ userId: apiKey.userId, email: user?.email ?? '' }),
     { expirationTtl: Number(AUTH_CACHE_TTL_SECONDS) },
   );
+
+  await recordApiKeyUse(env, keyHash);
 
   return { authenticated: true, userId: apiKey.userId, email: user?.email ?? null, error: null };
 }

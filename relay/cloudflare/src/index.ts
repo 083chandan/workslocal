@@ -1,7 +1,7 @@
 import { STALE_THRESHOLD_DAYS } from '@workslocal/shared';
 
 import { createDb } from './db/index.js';
-import { cleanupStaleTunnels } from './db/queries.js';
+import { cleanupOldTunnelSessions, cleanupStaleTunnels } from './db/queries.js';
 import { createRouter } from './router.js';
 import { handleGetAccount } from './routes/account.js';
 import { handleAuthCallback, handleAuthLoginPage } from './routes/auth.js';
@@ -10,6 +10,7 @@ import { handleHealth, handleHealthReady } from './routes/health.js';
 import { handleCreateKey, handleListKeys, handleRevokeKey } from './routes/keys.js';
 import { handleListTunnels } from './routes/tunnels.js';
 import type { Env } from './types.js';
+import { recordTunnelRequest, TUNNEL_SESSION_RETENTION_DAYS } from './usage.js';
 import { handleCors, withCors } from './utils/cors.js';
 import { parseTunnelHost } from './utils/host.js';
 import { createWorkerLogger } from './utils/logger.js';
@@ -41,11 +42,13 @@ export default {
     if (corsResponse) return corsResponse;
 
     let response: Response;
+    let tunnel: ReturnType<typeof parseTunnelHost> = null;
+    const startedAt = Date.now();
 
     try {
       const host = request.headers.get('Host') ?? '';
       const tunnelDomains = env.TUNNEL_DOMAINS.split(',').map((d) => d.trim());
-      const tunnel = parseTunnelHost(host, tunnelDomains);
+      tunnel = parseTunnelHost(host, tunnelDomains);
 
       if (tunnel) {
         response = await routeToDO(request, env, tunnel.subdomain, tunnel.domain);
@@ -63,6 +66,16 @@ export default {
         err instanceof Error ? err.message : 'Internal server error',
         500,
       );
+    }
+
+    if (tunnel) {
+      recordTunnelRequest(env, {
+        request,
+        response,
+        subdomain: tunnel.subdomain,
+        domain: tunnel.domain,
+        durationMs: Date.now() - startedAt,
+      });
     }
 
     response = withStandardHeaders(response, env.API_VERSION);
@@ -86,6 +99,18 @@ export default {
       });
     } catch (err) {
       log.error('Stale tunnel cleanup failed', {
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+
+    try {
+      const removed = await cleanupOldTunnelSessions(
+        createDb(env.DB),
+        TUNNEL_SESSION_RETENTION_DAYS,
+      );
+      log.info('Old tunnel sessions pruned', { removed: String(removed) });
+    } catch (err) {
+      log.error('Tunnel session pruning failed', {
         err: err instanceof Error ? err.message : String(err),
       });
     }

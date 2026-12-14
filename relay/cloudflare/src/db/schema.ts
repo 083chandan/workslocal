@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 // ─── Users ─────────────────────────────────────────────
 // Created when user authenticates via Clerk ()
@@ -46,6 +46,26 @@ export const tunnels = sqliteTable(
       .default(sql`(datetime('now'))`),
   },
   (table) => [uniqueIndex('tunnels_subdomain_domain_idx').on(table.subdomain, table.domain)],
+);
+
+// ─── Tunnel Sessions ───────────────────────────────────
+// Usage log: one row per tunnel opened, anonymous ones included.
+// closed_at stays NULL while open, or if the relay restarted before the
+// close was recorded. Rows are pruned by the daily cron.
+export const tunnelSessions = sqliteTable(
+  'tunnel_sessions',
+  {
+    id: text('id').primaryKey(), // tunnelId sent to the client
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    subdomain: text('subdomain').notNull(),
+    domain: text('domain').notNull(),
+    isPersistent: integer('is_persistent', { mode: 'boolean' }).notNull(),
+    clientVersion: text('client_version').notNull(),
+    createdAt: text('created_at').notNull(),
+    closedAt: text('closed_at'),
+    closeReason: text('close_reason'),
+  },
+  (table) => [index('tunnel_sessions_created_at_idx').on(table.createdAt)],
 );
 
 // ─── Tunnel Domains ────────────────────────────────────

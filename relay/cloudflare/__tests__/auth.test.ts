@@ -119,6 +119,29 @@ describe('authenticateRequest', () => {
       expect(result.error).toBeNull();
     });
 
+    it('records last_used_at when a cached API key authenticates', async () => {
+      const testKey = 'wl_k_testapikey123456789012345678';
+      const hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(testKey));
+      const keyHash = Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      const kvStore = new Map([
+        [`auth:${keyHash}`, JSON.stringify({ userId: 'user_123', email: 'test@example.com' })],
+      ]);
+
+      const env = createMockEnv({ kvStore });
+      const prepare = vi.fn().mockReturnValue({
+        bind: vi.fn().mockReturnValue({ run: vi.fn().mockResolvedValue({ success: true }) }),
+      });
+      env.DB = { prepare } as unknown as D1Database;
+
+      await authenticateRequest(mockRequest(`Bearer ${testKey}`), env);
+
+      expect(prepare).toHaveBeenCalledWith(
+        expect.stringMatching(/^update "api_keys" set "last_used_at" = \?/),
+      );
+    });
+
     it('rejects invalid API key not in KV or D1', async () => {
       const env = createMockEnv();
 

@@ -46,6 +46,15 @@ Migration workflow: edit `src/db/schema.ts` → `pnpm db:generate` → `pnpm db:
 - **D1**: `DB` — SQLite database for users, tunnels, api_keys, tunnelDomains
 - **KV**: `KV` — fast tunnel lookup (subdomain → connectionName)
 - **Durable Objects**: `TUNNEL_DO` — TunnelDO class for per-tunnel state
+- **Analytics Engine**: `USAGE` — one data point per request to a tunnel host (dataset `workslocal_usage`, `workslocal_usage_dev` locally)
+
+### Usage tracking
+
+All in `src/usage.ts`; every recorder swallows and logs its own errors so tracking never breaks traffic.
+
+- **Requests** → Analytics Engine `USAGE`. Columns: `index1` = `<subdomain>.<domain>`, `blob1` = `http|websocket`, `blob2` = `tunnel` (forwarded to the CLI) or `relay` (answered by the relay: rate limit, offline, timeout), `blob3` = method, `blob4` = domain, `double1` = status, `double2` = relay time in ms. Keep this order stable. Count with `SUM(_sample_interval)`, not `COUNT()`. Query via `POST https://api.cloudflare.com/client/v4/accounts/<account_id>/analytics_engine/sql` with a token that has Account Analytics Read; data is kept 3 months.
+- **Tunnel sessions** → D1 `tunnel_sessions`, one row per tunnel opened (anonymous included), closed on `removeTunnel`. `closed_at` NULL means still open or the relay restarted first. The cron deletes rows older than 90 days.
+- **API keys** → `api_keys.last_used_at`, written at most every 15 minutes per key.
 
 ### WebSocket Protocol
 

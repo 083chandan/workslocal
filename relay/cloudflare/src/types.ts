@@ -12,6 +12,10 @@ export interface Env {
   // KV Namespace
   KV: KVNamespace;
 
+  // Workers Analytics Engine — one data point per tunnel request.
+  // Optional so a missing binding never breaks request handling.
+  USAGE?: AnalyticsEngineDataset;
+
   // Environment variables (from [vars] in wrangler.toml)
   TUNNEL_DOMAINS: string;
   API_VERSION: string;

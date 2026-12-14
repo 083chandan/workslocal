@@ -8,6 +8,13 @@
       "when": 1774101607886,
       "tag": "0000_dear_senator_kelly",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797255828254,
+      "tag": "0001_usage_tracking",
+      "breakpoints": true
     }
   ]
 }

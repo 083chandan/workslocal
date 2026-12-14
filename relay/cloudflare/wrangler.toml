@@ -23,6 +23,12 @@ migrations_dir = "migrations"
 binding = "KV"
 id = "00000000000000000000000000000000"  # Ignored locally
 
+# ─── Analytics Engine (usage: one data point per tunnel request) ─
+# Dataset is created on first write; query via the Analytics Engine SQL API.
+[[analytics_engine_datasets]]
+binding = "USAGE"
+dataset = "workslocal_usage_dev"
+
 # ─── Environment variables (DEVELOPMENT) ────────────────────────
 [vars]
 TUNNEL_DOMAINS = "workslocal.exposed"
@@ -52,6 +58,10 @@ migrations_dir = "migrations"
 [[env.production.kv_namespaces]]
 binding = "KV"
 id = "9c5ba9765276485fb721a31fc8198fe0"
+
+[[env.production.analytics_engine_datasets]]
+binding = "USAGE"
+dataset = "workslocal_usage"
 
 [env.production.durable_objects]
 bindings = [{ name = "TUNNEL", class_name = "TunnelDO" }]
