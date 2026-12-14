@@ -62,6 +62,7 @@
     "@changesets/cli": "^2.30.0",
     "@commitlint/cli": "^20.4.3",
     "@commitlint/config-conventional": "^20.4.3",
+    "@eslint/js": "^10.0.1",
     "@next/eslint-plugin-next": "^16.2.1",
     "@types/node": "^20.19.37",
     "eslint": "^10.2.1",
